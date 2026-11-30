@@ -31,6 +31,7 @@ namespace CodexStatusLight
         public string session_id { get; set; }
         public string turn_id { get; set; }
         public string conversation_id { get; set; }
+        public string conversationId { get; set; }
         public string generation_id { get; set; }
         public string hook_event_name { get; set; }
         public string tool_name { get; set; }
@@ -192,6 +193,12 @@ namespace CodexStatusLight
             out HashSet<string> reviewIds,
             out string error)
         {
+            if (platform == IntegrationManager.AntigravityPlatform)
+            {
+                reviewIds = new HashSet<string>();
+                error = null;
+                return true;
+            }
             if (string.Equals(platform, IntegrationManager.CursorPlatform,
                 StringComparison.OrdinalIgnoreCase))
                 return TryReadCursor(out reviewIds, out error);
@@ -442,6 +449,23 @@ namespace CodexStatusLight
             {
                 if (args.Length >= 2 && string.Equals(args[0], "hook", StringComparison.OrdinalIgnoreCase))
                     return SendHook(args[1]);
+
+                if (args.Length == 2 && args[0] == "antigravity-hook")
+                {
+                    HookPayload payload = ReadHookPayload(IntegrationManager.AntigravityPlatform);
+                    if (payload != null && !string.IsNullOrWhiteSpace(payload.conversationId) &&
+                        (args[1] == "PreInvocation" || args[1] == "Stop"))
+                    {
+                        SendMessage(new HookMessage {
+                            Source = IntegrationManager.AntigravityPlatform,
+                            State = args[1] == "Stop" ? "IDLE" : "WORKING",
+                            SessionId = payload.conversationId,
+                            TurnId = "agent"
+                        });
+                    }
+                    Console.Out.Write("{}");
+                    return 0;
+                }
 
                 if (args.Length >= 1 && string.Equals(args[0], "cursor-hook", StringComparison.OrdinalIgnoreCase))
                     return SendCursorHook(false);
@@ -1171,6 +1195,7 @@ namespace CodexStatusLight
                     Directory.CreateDirectory(integrationTestDir);
                     string codexHooks = Path.Combine(integrationTestDir, "codex-hooks.json");
                     string cursorHooks = Path.Combine(integrationTestDir, "cursor-hooks.json");
+                    string antigravityHooks = Path.Combine(integrationTestDir, "antigravity.json");
                     string settings = Path.Combine(integrationTestDir, "settings.json");
                     File.WriteAllText(codexHooks,
                         "{\"hooks\":{\"Stop\":[{\"hooks\":[{\"type\":\"command\"," +
@@ -1187,6 +1212,7 @@ namespace CodexStatusLight
                         @"C:\Test\CodexStatusBridge.exe",
                         codexHooks,
                         cursorHooks,
+                        antigravityHooks,
                         settings,
                         false);
                     string codexText = File.ReadAllText(codexHooks, Encoding.UTF8);
@@ -1205,11 +1231,23 @@ namespace CodexStatusLight
                         !configuredSettings.TaskCountBlinkEnabled)
                         throw new InvalidOperationException("Cursor hook configuration failed.");
 
+                    File.WriteAllText(antigravityHooks, "{\"other-hook\":{}}");
+                    IntegrationManager.ConfigureFiles(IntegrationManager.AntigravityPlatform,
+                        @"C:\Test\CodexStatusBridge.exe", codexHooks, cursorHooks, antigravityHooks, settings, false);
+                    string antigravityText = File.ReadAllText(antigravityHooks);
+                    if (!antigravityText.Contains("antigravity-hook PreInvocation") ||
+                        !antigravityText.Contains("antigravity-hook Stop") || !antigravityText.Contains("other-hook"))
+                        throw new InvalidOperationException("Antigravity hook configuration failed.");
+                    IntegrationManager.RemoveAllFiles(codexHooks, cursorHooks, antigravityHooks, settings, false, false);
+                    if (File.ReadAllText(antigravityHooks) != "{\"other-hook\":{}}")
+                        throw new InvalidOperationException("Antigravity hook removal failed.");
+
                     IntegrationManager.ConfigureFiles(
                         IntegrationManager.CodexPlatform,
                         @"C:\Test\CodexStatusBridge.exe",
                         codexHooks,
                         cursorHooks,
+                        antigravityHooks,
                         settings,
                         false);
                     codexText = File.ReadAllText(codexHooks, Encoding.UTF8);

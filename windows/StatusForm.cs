@@ -34,6 +34,7 @@ namespace CodexStatusLight
         private readonly CheckBox taskCountBlinkCheck = new CheckBox();
         private readonly RadioButton codexRadio = new RadioButton();
         private readonly RadioButton cursorRadio = new RadioButton();
+        private readonly RadioButton antigravityRadio = new RadioButton();
         private readonly Label platformStatusLabel = new Label();
         private readonly Timer refreshTimer = new Timer();
         private readonly Timer brightnessApplyTimer = new Timer();
@@ -146,7 +147,7 @@ namespace CodexStatusLight
             };
             var subtitle = new Label
             {
-                Text = "在 Codex 与 Cursor 之间选择一个平台驱动实体指示灯",
+                Text = "选择一个 AI 平台驱动实体指示灯",
                 Font = new Font("Microsoft YaHei UI", 9.5F),
                 ForeColor = TextMuted,
                 AutoSize = true,
@@ -376,16 +377,18 @@ namespace CodexStatusLight
             codexRadio.Text = "Codex";
             codexRadio.AutoSize = true;
             codexRadio.ForeColor = TextMain;
-            codexRadio.Checked = !string.Equals(
-                initialSnapshot.Platform,
-                IntegrationManager.CursorPlatform,
-                StringComparison.OrdinalIgnoreCase);
+            codexRadio.Checked = initialSnapshot.Platform == IntegrationManager.CodexPlatform;
             cursorRadio.Text = "Cursor";
             cursorRadio.AutoSize = true;
             cursorRadio.ForeColor = TextMain;
-            cursorRadio.Checked = !codexRadio.Checked;
+            cursorRadio.Checked = initialSnapshot.Platform == IntegrationManager.CursorPlatform;
+            antigravityRadio.Text = "Google Antigravity";
+            antigravityRadio.AutoSize = true;
+            antigravityRadio.ForeColor = TextMain;
+            antigravityRadio.Checked = initialSnapshot.Platform == IntegrationManager.AntigravityPlatform;
             platformChoices.Controls.Add(codexRadio);
             platformChoices.Controls.Add(cursorRadio);
+            platformChoices.Controls.Add(antigravityRadio);
             settings.Controls.Add(platformChoices);
 
             platformStatusLabel.Text = initialSnapshot.IntegrationConfigured
@@ -458,7 +461,7 @@ namespace CodexStatusLight
             {
                 try
                 {
-                    string platform = cursorRadio.Checked
+                    string platform = antigravityRadio.Checked ? IntegrationManager.AntigravityPlatform : cursorRadio.Checked
                         ? IntegrationManager.CursorPlatform
                         : IntegrationManager.CodexPlatform;
                     bool restarted = bridge.InstallFromUi(startupCheck.Checked, platform);

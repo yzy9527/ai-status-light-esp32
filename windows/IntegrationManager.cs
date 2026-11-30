@@ -18,6 +18,8 @@ namespace CodexStatusLight
     {
         internal const string CodexPlatform = "Codex";
         internal const string CursorPlatform = "Cursor";
+        internal const string AntigravityPlatform = "Antigravity";
+        private const string AntigravityGroup = "ai-status-light-esp32";
         internal const int DefaultBrightness = 100;
 
         private static readonly string[] CodexEvents =
@@ -81,6 +83,7 @@ namespace CodexStatusLight
 
         internal static string NormalizePlatform(string platform)
         {
+            if (string.Equals(platform, AntigravityPlatform, StringComparison.OrdinalIgnoreCase)) return AntigravityPlatform;
             return string.Equals(platform, CursorPlatform, StringComparison.OrdinalIgnoreCase)
                 ? CursorPlatform : CodexPlatform;
         }
@@ -139,6 +142,15 @@ namespace CodexStatusLight
         internal static bool IsConfigured(string platform)
         {
             string normalized = NormalizePlatform(platform);
+            if (normalized == AntigravityPlatform)
+            {
+                try
+                {
+                    object group;
+                    return ReadRoot(AntigravityHooksPath).TryGetValue(AntigravityGroup, out group) && IsBridgeHook(group);
+                }
+                catch { return false; }
+            }
             string path = normalized == CursorPlatform ? CursorHooksPath : CodexHooksPath;
             if (!File.Exists(path)) return false;
             try
@@ -162,14 +174,20 @@ namespace CodexStatusLight
                 NormalizePlatform(platform),
                 executable,
                 CodexHooksPath,
-                CursorHooksPath,
+                CursorHooksPath, AntigravityHooksPath,
                 SettingsPath,
                 true);
         }
 
         internal static void RemoveAll(bool deleteSettings)
         {
-            RemoveAllFiles(CodexHooksPath, CursorHooksPath, SettingsPath, deleteSettings, true);
+            RemoveAllFiles(CodexHooksPath, CursorHooksPath, AntigravityHooksPath, SettingsPath, deleteSettings, true);
+        }
+
+        private static string AntigravityHooksPath
+        {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                ".gemini", "config", "hooks.json"); }
         }
 
         internal static void ConfigureFiles(
@@ -177,16 +195,18 @@ namespace CodexStatusLight
             string executable,
             string codexHooksPath,
             string cursorHooksPath,
+            string antigravityHooksPath,
             string settingsPath,
             bool createBackups)
         {
             string normalized = NormalizePlatform(platform);
+            SetAntigravityHooks(antigravityHooksPath, normalized == AntigravityPlatform ? executable : null, createBackups);
             RemoveBridgeHooksFromFile(codexHooksPath, createBackups);
             RemoveBridgeHooksFromFile(cursorHooksPath, createBackups);
 
             if (normalized == CursorPlatform)
                 AddCursorHooks(cursorHooksPath, executable, createBackups);
-            else
+            else if (normalized == CodexPlatform)
                 AddCodexHooks(codexHooksPath, executable, createBackups);
 
             SaveSettings(
@@ -199,6 +219,7 @@ namespace CodexStatusLight
         internal static void RemoveAllFiles(
             string codexHooksPath,
             string cursorHooksPath,
+            string antigravityHooksPath,
             string settingsPath,
             bool deleteSettings,
             bool createBackups)
@@ -207,6 +228,38 @@ namespace CodexStatusLight
             RemoveBridgeHooksFromFile(cursorHooksPath, createBackups);
             if (deleteSettings && File.Exists(settingsPath))
                 File.Delete(settingsPath);
+            SetAntigravityHooks(antigravityHooksPath, null, createBackups);
+        }
+
+        private static void SetAntigravityHooks(string path, string executable, bool createBackup)
+        {
+            var root = ReadRoot(path);
+            object previous;
+            if (root.TryGetValue(AntigravityGroup, out previous) && !IsBridgeHook(previous))
+            {
+                if (executable != null) throw new InvalidOperationException("Hook group already in use: " + AntigravityGroup);
+                return;
+            }
+            if (executable == null)
+            {
+                if (!root.Remove(AntigravityGroup)) return;
+            }
+            else
+            {
+                var group = new Dictionary<string, object>();
+                foreach (string eventName in new[] { "PreInvocation", "Stop" })
+                {
+                    var handler = new Dictionary<string, object>
+                    {
+                        { "type", "command" },
+                        { "command", "cmd.exe /d /c call \"" + executable + "\" antigravity-hook " + eventName },
+                        { "timeout", 3 }
+                    };
+                    group[eventName] = new object[] { handler };
+                }
+                root[AntigravityGroup] = group;
+            }
+            SaveRoot(path, root, createBackup);
         }
 
         private static void AddCodexHooks(string path, string executable, bool createBackup)

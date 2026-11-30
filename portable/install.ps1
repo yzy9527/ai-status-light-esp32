@@ -2,7 +2,7 @@ param(
     [switch]$Uninstall,
     [switch]$NoStartup,
     [switch]$NonInteractive,
-    [ValidateSet('Codex', 'Cursor')]
+    [ValidateSet('Codex', 'Cursor', 'Antigravity')]
     [string]$Platform
 )
 
@@ -75,7 +75,7 @@ function Get-SelectedPlatform {
         try {
             $settings = Get-Content -Raw -Encoding UTF8 -LiteralPath $settingsPath |
                 ConvertFrom-Json
-            if ($settings.Platform -in @('Codex', 'Cursor')) {
+            if ($settings.Platform -in @('Codex', 'Cursor', 'Antigravity')) {
                 return [string]$settings.Platform
             }
         } catch {
@@ -107,8 +107,8 @@ if ($Uninstall) {
     }
 
     Write-Host 'AI Status Light was uninstalled.'
-    Write-Host 'Its Codex and Cursor hooks were removed; unrelated hooks were preserved.'
-    Write-Host 'Restart Codex or Cursor if it is currently open.'
+    Write-Host 'Its status light hooks were removed; unrelated hooks were preserved.'
+    Write-Host 'Restart the AI platform if it is currently open.'
     if (-not $NonInteractive) { Read-Host 'Press Enter to close' }
     exit 0
 }
@@ -136,6 +136,6 @@ Invoke-BridgeCommand -Executable $installedExe `
 Start-Process -FilePath $installedExe
 Write-Host "Installed: $installedExe"
 Write-Host "Selected platform: $selectedPlatform"
-Write-Host 'Open the control panel to switch between Codex and Cursor at any time.'
+Write-Host 'Open the control panel to switch AI platforms at any time.'
 Write-Host "Restart $selectedPlatform completely to load the hooks."
 if (-not $NonInteractive) { Read-Host 'Press Enter to close' }

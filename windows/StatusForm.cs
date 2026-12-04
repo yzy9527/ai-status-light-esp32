@@ -378,11 +378,11 @@ namespace CodexStatusLight
             codexRadio.AutoSize = true;
             codexRadio.ForeColor = TextMain;
             codexRadio.Checked = initialSnapshot.Platform == IntegrationManager.CodexPlatform;
-            cursorRadio.Text = "Cursor";
+            cursorRadio.Text = PlatformDisplayName(IntegrationManager.CursorPlatform);
             cursorRadio.AutoSize = true;
             cursorRadio.ForeColor = TextMain;
             cursorRadio.Checked = initialSnapshot.Platform == IntegrationManager.CursorPlatform;
-            antigravityRadio.Text = "Google Antigravity";
+            antigravityRadio.Text = IntegrationManager.AntigravityPlatform;
             antigravityRadio.AutoSize = true;
             antigravityRadio.ForeColor = TextMain;
             antigravityRadio.Checked = initialSnapshot.Platform == IntegrationManager.AntigravityPlatform;
@@ -392,8 +392,8 @@ namespace CodexStatusLight
             settings.Controls.Add(platformChoices);
 
             platformStatusLabel.Text = initialSnapshot.IntegrationConfigured
-                ? initialSnapshot.Platform + " 已配置"
-                : initialSnapshot.Platform + " 尚未配置";
+                ? PlatformDisplayName(initialSnapshot.Platform) + " 已配置"
+                : PlatformDisplayName(initialSnapshot.Platform) + " 尚未配置";
             platformStatusLabel.ForeColor = initialSnapshot.IntegrationConfigured ? Success : Warning;
             platformStatusLabel.AutoSize = true;
             platformStatusLabel.Margin = new Padding(3, 2, 3, 9);
@@ -468,7 +468,7 @@ namespace CodexStatusLight
                     if (restarted) return;
                     RefreshUi();
                     MessageBox.Show(
-                        platform + " 已配置完成。",
+                        PlatformDisplayName(platform) + " 已配置完成。",
                         "平台切换成功",
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Information);
@@ -486,6 +486,11 @@ namespace CodexStatusLight
             settingsLayout.Controls.Add(settingsActions, 1, 0);
             card.Controls.Add(settingsLayout);
             return card;
+        }
+
+        private static string PlatformDisplayName(string platform)
+        {
+            return platform == IntegrationManager.CursorPlatform ? "Grok Build" : platform;
         }
 
         private void RefreshUi()
@@ -511,12 +516,12 @@ namespace CodexStatusLight
                 brightnessTrack.Value = brightness;
             brightnessLabel.Text = "亮度 " + brightnessTrack.Value + "%" +
                 (s.Connected && !s.BrightnessSupported ? "（请升级固件）" : "");
-            heroStatus.Text = s.Platform + " · " +
+            heroStatus.Text = PlatformDisplayName(s.Platform) + " · " +
                 (s.Connected ? "设备在线" : (s.ConnectionEnabled ? "正在连接" : "连接已断开"));
             statusDot.BackColor = s.Connected ? Success : (s.ConnectionEnabled ? Warning : Danger);
             platformStatusLabel.Text = s.IntegrationConfigured
-                ? s.Platform + " 已配置"
-                : s.Platform + " 尚未配置";
+                ? PlatformDisplayName(s.Platform) + " 已配置"
+                : PlatformDisplayName(s.Platform) + " 尚未配置";
             platformStatusLabel.ForeColor = s.IntegrationConfigured ? Success : Warning;
             if (taskCountBlinkCheck.Checked != s.TaskCountBlinkEnabled)
             {

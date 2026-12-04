@@ -29,7 +29,6 @@ constexpr unsigned long PERMISSION_BLINK_MS = 400;
 constexpr unsigned long TASK_FLASH_ON_MS = 180;
 constexpr unsigned long TASK_FLASH_OFF_MS = 180;
 constexpr unsigned long TASK_FLASH_PAUSE_MS = 900;
-constexpr unsigned long SELF_TEST_STEP_MS = 220;
 constexpr size_t COMMAND_BUFFER_SIZE = 32;
 constexpr size_t RESPONSE_BUFFER_SIZE = 64;
 
@@ -44,7 +43,7 @@ enum class DeviceState : uint8_t {
   Suspended
 };
 
-DeviceState currentState = DeviceState::Error;
+DeviceState currentState = DeviceState::Suspended;
 unsigned long lastHeartbeatMs = 0;
 unsigned long lastPatternMs = 0;
 bool patternLedOn = false;
@@ -278,16 +277,6 @@ void updatePatterns(unsigned long now) {
   updateTaskFlashPattern(now);
 }
 
-void runSelfTest() {
-  showSolid(RED_LED_PIN);
-  delay(SELF_TEST_STEP_MS);
-  showSolid(YELLOW_LED_PIN);
-  delay(SELF_TEST_STEP_MS);
-  showSolid(GREEN_LED_PIN);
-  delay(SELF_TEST_STEP_MS);
-  allLedsOff();
-}
-
 void setup() {
   ledcAttach(RED_LED_PIN, PWM_FREQUENCY, PWM_RESOLUTION_BITS);
   ledcAttach(YELLOW_LED_PIN, PWM_FREQUENCY, PWM_RESOLUTION_BITS);
@@ -297,9 +286,6 @@ void setup() {
 #if ARDUINO_USB_CDC_ON_BOOT
   Serial.setTxTimeoutMs(0);
 #endif
-  runSelfTest();
-  lastHeartbeatMs = millis();
-  applyState(DeviceState::Error);
 }
 
 void loop() {
